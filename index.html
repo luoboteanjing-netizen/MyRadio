@@ -100,9 +100,13 @@
     }
 
     /* Toolbar & Suche */
-    .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+    #weather { flex: 1; min-width: 0; text-align: center; cursor: pointer; }
+    #panda { display: block; width: 96px; height: 96px; margin: 0 auto 4px; object-fit: contain; }
+    #weather-place { font-size: 14px; opacity: 0.8; }
+    #weather-temp { font-size: 24px; font-weight: 700; }
+    .toolbar { display: flex; flex-direction: column; gap: 8px; width: 170px; flex-shrink: 0; }
     .toolbar button {
-      flex: 1;
       padding: 10px;
       background: #1e1e1e;
       color: #e0e0e0;
@@ -202,9 +206,16 @@
 </head>
 <body>
 
-  <div class="toolbar">
+  <div class="topbar">
+    <div id="weather" title="Antippen zum Aktualisieren">
+      <img id="panda" src="panda.png" alt="Wetter-Panda">
+      <div id="weather-place">Standort wird ermittelt …</div>
+      <div id="weather-temp">–– °C</div>
+    </div>
+    <div class="toolbar">
     <button id="btn-search">🔍 Sender suchen</button>
     <button id="btn-edit">✎ Bearbeiten</button>
+    </div>
   </div>
 
   <div id="search-panel">
@@ -802,6 +813,62 @@
 
     bindMediaSession();
     render();
+  </script>
+
+  <script>
+    // ---------- Wetter ----------
+    (() => {
+      const box = document.getElementById('weather');
+      const placeEl = document.getElementById('weather-place');
+      const tempEl = document.getElementById('weather-temp');
+      let lastUpdate = 0;
+      let busy = false;
+
+      async function getJson(url) {
+        const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }
+
+      function fail(text) {
+        placeEl.textContent = text;
+        tempEl.textContent = '–– °C';
+        busy = false;
+      }
+
+      function updateWeather() {
+        if (busy) return;
+        if (!navigator.geolocation) return fail('Standort nicht verfügbar');
+        busy = true;
+        navigator.geolocation.getCurrentPosition(async pos => {
+          // auf ca. 1 km gerundet, genauer braucht es das Wetter nicht
+          const lat = pos.coords.latitude.toFixed(2);
+          const lon = pos.coords.longitude.toFixed(2);
+          const [weather, place] = await Promise.allSettled([
+            getJson(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m`),
+            getJson(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=de`)
+          ]);
+          placeEl.textContent = place.status === 'fulfilled'
+            ? (place.value.city || place.value.locality || 'Unbekannter Ort')
+            : 'Ort unbekannt';
+          if (weather.status === 'fulfilled') {
+            tempEl.textContent = Math.round(weather.value.current.temperature_2m) + ' °C';
+            lastUpdate = Date.now();
+          } else {
+            tempEl.textContent = '–– °C';
+          }
+          busy = false;
+        }, err => fail(err.code === 1 ? 'Standort nicht erlaubt' : 'Standort nicht gefunden'),
+        { timeout: 15000, maximumAge: 600000 });
+      }
+
+      box.addEventListener('click', updateWeather);
+      // beim Zurückkehren zur App nach 15 Minuten neu laden
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && Date.now() - lastUpdate > 900000) updateWeather();
+      });
+      updateWeather();
+    })();
   </script>
 
 </body>
