@@ -133,6 +133,52 @@
     .btn-round:disabled { background: #2a2a2a; color: #7c7; cursor: default; }
     .btn-round.del { background: #c62828; }
     .divider { border: none; border-top: 1px solid #333; margin: 14px 0; }
+
+    #edit-hint {
+      display: none;
+      margin: -4px 2px 10px;
+      font-size: 13px;
+      opacity: 0.7;
+    }
+    #edit-hint.show { display: block; }
+    .edit-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+      margin-left: 8px;
+    }
+    .btn-move {
+      flex-shrink: 0;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid #3a3a3a;
+      background: #2a2a2a;
+      color: #e0e0e0;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0;
+    }
+    .btn-move:disabled { opacity: 0.3; cursor: default; }
+    .drag-handle {
+      flex-shrink: 0;
+      align-self: stretch;
+      width: 22px;
+      margin: 0 2px 0 -6px;
+      border: none;
+      background: transparent;
+      color: #8a8a8a;
+      font-size: 16px;
+      letter-spacing: -1px;
+      cursor: grab;
+      touch-action: none;
+      padding: 0;
+    }
+    .drag-handle:active { cursor: grabbing; color: #fff; }
+    li.dragging { opacity: 0.45; }
+    li.drag-over { outline: 2px solid #4da3ff; outline-offset: -2px; }
   </style>
 </head>
 <body>
@@ -149,6 +195,7 @@
     <hr class="divider">
   </div>
 
+  <p id="edit-hint">Zum Sortieren ziehen oder die Pfeile nutzen.</p>
   <ul id="station-list"></ul>
   <audio id="player"></audio>
 
@@ -171,8 +218,8 @@
     const STORAGE_KEY = 'miniradio.stations.v1';
     const API_HOSTS = [
       'https://de1.api.radio-browser.info',
-      'https://at1.api.radio-browser.info',
-      'https://nl1.api.radio-browser.info'
+      'https://fi1.api.radio-browser.info',
+      'https://at1.api.radio-browser.info'
     ];
 
     // ---------- Persistenz ----------
@@ -265,7 +312,7 @@
     // Klick-Zähler der Radio-Browser-API (freundliche Geste an die Betreiber)
     function countClick(station) {
       if (!station.uuid) return;
-      fetch(`\${API_HOSTS[0]}/json/url/\${encodeURIComponent(station.uuid)}`).catch(() => {});
+      apiFetch('/json/url/' + encodeURIComponent(station.uuid)).catch(() => {});
     }
 
     // ---------- Rendering: Zeile (Liste und Suchergebnis) ----------
@@ -306,19 +353,102 @@
       return li;
     }
 
+    function makeIconBtn(className, label, title, onClick) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = className;
+      btn.textContent = label;
+      btn.title = title;
+      btn.setAttribute('aria-label', title);
+      btn.onclick = e => { e.stopPropagation(); onClick(); };
+      return btn;
+    }
+
     function renderList() {
       listEl.innerHTML = '';
-      stations.forEach(station => {
-        let btn = null;
+      stations.forEach((station, index) => {
+        let actions = null;
         if (editMode) {
-          btn = document.createElement('button');
-          btn.className = 'btn-round del';
-          btn.textContent = '×';
-          btn.title = 'Sender entfernen';
-          btn.onclick = e => { e.stopPropagation(); removeStation(station); };
+          actions = document.createElement('div');
+          actions.className = 'edit-actions';
+
+          const up = makeIconBtn('btn-move', '↑', 'Nach oben', () => moveStation(index, index - 1));
+          up.disabled = index === 0;
+          const down = makeIconBtn('btn-move', '↓', 'Nach unten', () => moveStation(index, index + 1));
+          down.disabled = index === stations.length - 1;
+          const del = makeIconBtn('btn-round del', '×', 'Sender entfernen', () => removeStation(station));
+          actions.append(up, down, del);
         }
-        listEl.appendChild(createRow(station, btn));
+
+        const li = createRow(station, actions);
+        li.dataset.index = String(index);
+        if (editMode) {
+          const handle = document.createElement('button');
+          handle.type = 'button';
+          handle.className = 'drag-handle';
+          handle.textContent = '⋮⋮';
+          handle.title = 'Ziehen zum Verschieben';
+          handle.setAttribute('aria-label', 'Ziehen zum Verschieben');
+          handle.onclick = e => e.stopPropagation();
+          li.insertBefore(handle, li.firstChild);
+          bindRowDrag(li, handle);
+        }
+        listEl.appendChild(li);
       });
+    }
+
+    function rowUnder(x, y, ignore) {
+      const prev = ignore.style.pointerEvents;
+      ignore.style.pointerEvents = 'none';
+      const el = document.elementFromPoint(x, y);
+      ignore.style.pointerEvents = prev;
+      return el && el.closest ? el.closest('#station-list > li') : null;
+    }
+
+    let suppressClick = false;
+
+    function bindRowDrag(li, handle) {
+      let active = false;
+      let moved = false;
+      let startY = 0;
+
+      handle.addEventListener('pointerdown', e => {
+        if (e.button !== undefined && e.button !== 0) return;
+        active = true;
+        moved = false;
+        startY = e.clientY;
+        handle.setPointerCapture(e.pointerId);
+        li.classList.add('dragging');
+        e.preventDefault();
+        e.stopPropagation();
+      });
+
+      handle.addEventListener('pointermove', e => {
+        if (!active) return;
+        if (Math.abs(e.clientY - startY) > 6) moved = true;
+        listEl.querySelectorAll('li').forEach(el => el.classList.remove('drag-over'));
+        const row = rowUnder(e.clientX, e.clientY, li);
+        if (row && row !== li) row.classList.add('drag-over');
+        if (e.clientY < 72) window.scrollBy(0, -14);
+        else if (e.clientY > window.innerHeight - 72) window.scrollBy(0, 14);
+      });
+
+      const finish = e => {
+        if (!active) return;
+        active = false;
+        const row = rowUnder(e.clientX, e.clientY, li);
+        const from = Number(li.dataset.index);
+        const to = row ? Number(row.dataset.index) : from;
+        if (moved && Number.isInteger(to) && to !== from) {
+          suppressClick = true;
+          moveStation(from, to);
+        } else {
+          li.classList.remove('dragging');
+          listEl.querySelectorAll('li').forEach(el => el.classList.remove('drag-over'));
+        }
+      };
+      handle.addEventListener('pointerup', finish);
+      handle.addEventListener('pointercancel', finish);
     }
 
     function renderResults() {
@@ -363,6 +493,14 @@
       stations = stations.filter(s => s.url !== station.url);
       saveStations();
       render();
+    }
+
+    function moveStation(from, to) {
+      if (to < 0 || to >= stations.length || from === to) return;
+      const [item] = stations.splice(from, 1);
+      stations.splice(to, 0, item);
+      saveStations();
+      renderList();
     }
 
     // ---------- Radio-Browser-API ----------
@@ -441,8 +579,16 @@
     document.getElementById('btn-edit').onclick = e => {
       editMode = !editMode;
       e.currentTarget.classList.toggle('on', editMode);
+      document.getElementById('edit-hint').classList.toggle('show', editMode);
       renderList();
     };
+
+    document.addEventListener('click', e => {
+      if (!suppressClick) return;
+      suppressClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
 
     // Anzeige aktualisieren, wenn der Player startet oder stoppt
     player.addEventListener('pause', render);
