@@ -8,6 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap">
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -107,8 +108,11 @@
     #panda { width: 100%; height: auto; max-height: none; }
     #weather-icon { display: flex; }
     #weather-icon svg { width: 36px; height: 36px; }
-    #weather-place { min-width: 0; font-size: 14px; overflow-wrap: anywhere; hyphens: auto; }
-    #weather .status { display: flex; align-items: center; gap: 14px; font-size: 20px; font-weight: 700; opacity: 1; }
+    .weather-text { min-width: 0; }
+    #app-title { font-family: 'Bebas Neue', Impact, sans-serif; font-size: clamp(20px, 6.8vw, 32px); line-height: 1.1; letter-spacing: 1px; white-space: nowrap; }
+    #weather-place { overflow-wrap: anywhere; }
+    .weather-now { display: flex; align-items: center; gap: 14px; font-size: 20px; font-weight: 700; }
+    #weather-icon { margin-left: -4px; }
     .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
     .toolbar button {
       flex: 1;
@@ -215,9 +219,12 @@
     <li id="weather" title="Antippen zum Aktualisieren">
       <div class="station-info">
         <div class="logo-box"><img id="panda" src="panda.png" alt="Wetter-Panda"></div>
-        <span id="weather-place">Standort …</span>
+        <div class="weather-text">
+          <div id="app-title">PANDA RADIO</div>
+          <div id="weather-place">Standort …</div>
+          <div class="weather-now"><span id="weather-icon"></span><span id="weather-temp">–– °C</span></div>
+        </div>
       </div>
-      <span class="status"><span id="weather-icon"></span><span id="weather-temp">–– °C</span></span>
     </li>
   </ul>
 
