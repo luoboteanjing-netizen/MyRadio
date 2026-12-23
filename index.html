@@ -218,6 +218,8 @@
     #info-dialog h3 { margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid #333; font-size: 15px; }
     #info-dialog a { color: #4da3ff; }
     #info-close { display: block; width: 100%; margin-top: 12px; padding: 10px; border: 1px solid #3a3a3a; border-radius: 10px; background: #2a2a2a; color: #e0e0e0; font-size: 15px; cursor: pointer; }
+    .backup-buttons { display: flex; gap: 8px; }
+    .backup-buttons button { flex: 1; padding: 10px; border: 1px solid #3a3a3a; border-radius: 10px; background: #2a2a2a; color: #e0e0e0; font-size: 14px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -258,6 +260,13 @@
     <h2 tabindex="-1" autofocus>PANDA RADIO</h2>
     <p>PANDA RADIO ist ein schlankes Internetradio für den Browser und den Startbildschirm. Du kannst Sender weltweit suchen (über Radio Browser), deine Senderliste sortieren und eigene Logos wählen.</p>
     <p>Oben siehst du Ort, Wetter und Temperatur. Dafür wird dein ungefährer Standort an Open-Meteo (Wetter) und BigDataCloud (Ortsname) übermittelt.</p>
+    <h3>Senderliste</h3>
+    <p>Sichere deine Liste als Datei oder stelle sie aus einer Datei wieder her.</p>
+    <div class="backup-buttons">
+      <button type="button" id="btn-backup">Liste sichern</button>
+      <button type="button" id="btn-restore">Liste wiederherstellen</button>
+    </div>
+    <input type="file" id="restore-file" accept=".json,application/json" hidden>
     <h3>Lizenz</h3>
     <p>Der Quellcode dieses Projekts steht unter der MIT License, sofern nicht anders angegeben.</p>
     <p>Du darfst ihn frei nutzen, verändern und weiterverbreiten, solange der ursprüngliche Copyright-Hinweis und der Lizenztext erhalten bleiben.</p>
@@ -878,6 +887,39 @@
       const r = infoDialog.getBoundingClientRect();
       if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) infoDialog.close();
     });
+
+    // ---------- Senderliste sichern / wiederherstellen ----------
+    document.getElementById('btn-backup').onclick = () => {
+      const blob = new Blob([JSON.stringify(stations, null, 2)], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'panda-radio-sender.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+
+    const restoreInput = document.getElementById('restore-file');
+    document.getElementById('btn-restore').onclick = () => restoreInput.click();
+    restoreInput.onchange = async () => {
+      const file = restoreInput.files[0];
+      restoreInput.value = ''; // dieselbe Datei kann erneut gewählt werden
+      if (!file) return;
+      let list;
+      try {
+        const data = JSON.parse(await file.text());
+        list = data.filter(s => s && typeof s.name === 'string' && typeof s.url === 'string' && /^https?:/i.test(s.url));
+      } catch (e) {
+        list = [];
+      }
+      if (!list.length) return alert('In dieser Datei wurden keine Sender gefunden.');
+      if (!confirm(`Aktuelle Liste durch ${list.length} Sender aus der Datei ersetzen?`)) return;
+      stations = list;
+      saveStations();
+      render();
+      infoDialog.close();
+    };
 
     bindMediaSession();
     render();
