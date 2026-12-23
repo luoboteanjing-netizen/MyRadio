@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini Radio</title>
+  <meta name="theme-color" content="#121212">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 460px;
+      margin: 40px auto;
+      padding: 0 20px;
+      background: #121212;
+      color: #e0e0e0;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    li {
+      padding: 12px 16px;
+      margin-bottom: 8px;
+      background: #1e1e1e;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: background 0.15s;
+    }
+    li:hover {
+      background: #2a2a2a;
+    }
+    li.active {
+      background: #005bb5;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .station-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo-box {
+      width: 44px;
+      height: 30px;
+      background: #ffffff;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      flex-shrink: 0;
+      padding: 3px;
+      box-sizing: border-box;
+    }
+    .logo-box img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .logo-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 4px;
+    }
+    .status {
+      font-size: 0.85em;
+      opacity: 0.85;
+      margin-left: 10px;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+  <ul id="station-list"></ul>
+  <audio id="player"></audio>
+
+  <script>
+    const stations = [
+      { 
+        name: "1LIVE", 
+        url: "https://wdr-1live-live.icecastssl.wdr.de/wdr/1live/live/mp3/128/stream.mp3",
+        logo: "",
+        short: "1LIVE",
+        color: "#e6007e"
+      },
+      { 
+        name: "bigFM Rheinland-Pfalz", 
+        url: "https://stream.bigfm.de/rlp/mp3-128",
+        logo: "",
+        short: "bigFM",
+        color: "#f1750b"
+      },
+      { 
+        name: "RPR1.", 
+        url: "https://stream.rpr1.de/trier/mp3-128/private",
+        logo: "",
+        short: "RPR1",
+        color: "#203e78"
+      },
+      { 
+        name: "SWR1 Rheinland-Pfalz", 
+        url: "https://liveradio.swr.de/sw282p3/swr1rp/play.mp3",
+        logo: "",
+        short: "SWR1",
+        color: "#005596"
+      },
+      { 
+        name: "SWR2 (SWR Kultur)", 
+        url: "https://liveradio.swr.de/sw282p3/swr2/play.mp3",
+        logo: "",
+        short: "SWR2",
+        color: "#8b1c40"
+      },
+      { 
+        name: "SWR3", 
+        url: "https://liveradio.swr.de/sw282p3/swr3/play.mp3",
+        logo: "",
+        short: "SWR3",
+        color: "#e2001a"
+      },
+      { 
+        name: "SWR4 Trier", 
+        url: "https://liveradio.swr.de/sw282p3/swr4tr/play.mp3",
+        logo: "",
+        short: "SWR4",
+        color: "#f39200"
+      },
+      { 
+        name: "WDR 4 Köln / Rheinland", 
+        url: "https://wdr-wdr4-live.icecastssl.wdr.de/wdr/wdr4/live/mp3/128/stream.mp3",
+        logo: "",
+        short: "WDR4",
+        color: "#d45d00"
+      }
+    ];
+
+    const listEl = document.getElementById('station-list');
+    const player = document.getElementById('player');
+    let currentIndex = -1;
+
+    function renderList() {
+      listEl.innerHTML = '';
+      stations.forEach((station, index) => {
+        const li = document.createElement('li');
+        const isPlaying = index === currentIndex && !player.paused;
+        
+        if (isPlaying) li.classList.add('active');
+        
+        li.innerHTML = `
+          <div class="station-info">
+            <div class="logo-box">
+              ${station.logo ? `<img src="${station.logo}" alt="${station.name}" onerror="this.outerHTML='<div class=\\'logo-fallback\\' style=\\'background:${station.color}\\'>${station.short}</div>'">` : `<div class="logo-fallback" style="background:${station.color}">${station.short}</div>`}
+            </div>
+            <span>${station.name}</span>
+          </div>
+          <span class="status">${isPlaying ? '❚❚ Stop' : '▶ Play'}</span>
+        `;
+        
+        li.onclick = () => toggleStation(index);
+        listEl.appendChild(li);
+      });
+    }
+
+    function toggleStation(index) {
+      if (currentIndex === index && !player.paused) {
+        player.pause();
+        player.src = "";
+      } else {
+        currentIndex = index;
+        player.src = stations[index].url;
+        player.play().catch(err => alert("Stream konnte nicht geladen werden."));
+      }
+      renderList();
+    }
+
+    renderList();
+  </script>
+
+</body>
+</html>
