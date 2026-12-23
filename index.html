@@ -109,7 +109,7 @@
     #weather-icon { display: flex; }
     #weather-icon svg { width: 36px; height: 36px; }
     .weather-text { min-width: 0; }
-    #app-title { font-family: 'Russo One', Verdana, sans-serif; font-size: clamp(18px, 6.2vw, 28px); line-height: 1.1; letter-spacing: 1px; white-space: nowrap; }
+    #app-title { font-family: 'Russo One', Verdana, sans-serif; font-size: clamp(16px, 5.4vw, 26px); line-height: 1.1; letter-spacing: 1px; white-space: nowrap; }
     #weather-place { overflow-wrap: anywhere; }
     .weather-now { display: flex; align-items: center; gap: 14px; font-size: 20px; font-weight: 700; }
     #weather-icon { margin-left: -4px; }
@@ -201,8 +201,7 @@
       padding: 0;
     }
     .drag-handle:active { cursor: grabbing; color: #fff; }
-    li.dragging { opacity: 0.45; }
-    li.drag-over { outline: 2px solid #4da3ff; outline-offset: -2px; }
+    li.dragging { position: relative; z-index: 4; outline: 2px solid #4da3ff; outline-offset: -2px; box-shadow: 0 6px 18px rgba(0,0,0,0.6); }
 
     @media (max-width: 700px) {
       .btn-move { display: none; }
@@ -211,6 +210,14 @@
     @media (min-width: 701px) {
       .hint-phone { display: none; }
     }
+    .title-row { display: flex; align-items: center; gap: 8px; }
+    #btn-info { flex-shrink: 0; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid #e0e0e0; background: none; color: #e0e0e0; font: italic 700 16px/1 Georgia, serif; cursor: pointer; }
+    #info-dialog { width: min(420px, calc(100vw - 32px)); max-height: 85vh; box-sizing: border-box; padding: 18px 20px; border: 1px solid #333; border-radius: 10px; background: #1e1e1e; color: #e0e0e0; font-size: 15px; line-height: 1.45; }
+    #info-dialog::backdrop { background: rgba(0,0,0,0.7); }
+    #info-dialog h2 { margin: 0 0 8px; font-size: 19px; outline: none; }
+    #info-dialog h3 { margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid #333; font-size: 15px; }
+    #info-dialog a { color: #4da3ff; }
+    #info-close { display: block; width: 100%; margin-top: 12px; padding: 10px; border: 1px solid #3a3a3a; border-radius: 10px; background: #2a2a2a; color: #e0e0e0; font-size: 15px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -220,7 +227,10 @@
       <div class="station-info">
         <div class="logo-box"><img id="panda" src="panda.png" alt="Wetter-Panda"></div>
         <div class="weather-text">
-          <div id="app-title">PANDA RADIO</div>
+          <div class="title-row">
+            <div id="app-title">PANDA RADIO</div>
+            <button type="button" id="btn-info" aria-label="Info zur App" title="Info">i</button>
+          </div>
           <div id="weather-place">Standort …</div>
           <div class="weather-now"><span id="weather-icon"></span><span id="weather-temp">–– °C</span></div>
         </div>
@@ -243,6 +253,19 @@
   <p id="edit-hint"><span class="hint-phone">Zum Sortieren am Griff ziehen. Logo lange drücken, um eines vom Gerät zu wählen.</span><span class="hint-desktop">Zum Sortieren ziehen oder die Pfeile nutzen. Logo lange drücken oder rechtsklicken, um eines vom Gerät zu wählen.</span></p>
   <ul id="station-list"></ul>
   <audio id="player"></audio>
+
+  <dialog id="info-dialog">
+    <h2 tabindex="-1" autofocus>PANDA RADIO</h2>
+    <p>PANDA RADIO ist ein schlankes Internetradio für den Browser und den Startbildschirm. Du kannst Sender weltweit suchen (über Radio Browser), deine Senderliste sortieren und eigene Logos wählen.</p>
+    <p>Oben siehst du Ort, Wetter und Temperatur. Dafür wird dein ungefährer Standort an Open-Meteo (Wetter) und BigDataCloud (Ortsname) übermittelt.</p>
+    <h3>Lizenz</h3>
+    <p>Der Quellcode dieses Projekts steht unter der MIT License, sofern nicht anders angegeben.</p>
+    <p>Du darfst ihn frei nutzen, verändern und weiterverbreiten, solange der ursprüngliche Copyright-Hinweis und der Lizenztext erhalten bleiben.</p>
+    <p>Die Software und die Inhalte werden ohne jede Gewährleistung („as is“) bereitgestellt.</p>
+    <p>Details findest du in der Datei <a href="https://github.com/luoboteanjing-netizen/MyRadio/blob/main/LICENSE" target="_blank" rel="noopener">LICENSE</a>.</p>
+    <p>© 2026 Robert Ruhe</p>
+    <button type="button" id="info-close">Schließen</button>
+  </dialog>
 
   <script>
     const DEFAULT_STATIONS = [
@@ -492,6 +515,7 @@
     }
 
     function renderList() {
+      if (dragging) return; // Liste während des Ziehens nicht neu aufbauen
       listEl.innerHTML = '';
       stations.forEach((station, index) => {
         let actions = null;
@@ -525,26 +549,36 @@
       });
     }
 
-    function rowUnder(x, y, ignore) {
-      const prev = ignore.style.pointerEvents;
-      ignore.style.pointerEvents = 'none';
-      const el = document.elementFromPoint(x, y);
-      ignore.style.pointerEvents = prev;
-      return el && el.closest ? el.closest('#station-list > li') : null;
-    }
-
     let suppressClick = false;
+    let dragging = false;
 
     function bindRowDrag(li, handle) {
       let active = false;
       let moved = false;
       let startY = 0;
+      let grabOffset = 0;
+
+      // Position in der Liste ohne laufende Animationen
+      const rowTop = el => el.offsetTop - listEl.offsetTop;
+
+      // Nachbarbox an die neue Stelle rutschen lassen. Bewegt wird immer der Nachbar,
+      // damit die gezogene Box den Finger nicht verliert.
+      function swapWith(other, before) {
+        const oldTop = rowTop(other);
+        listEl.insertBefore(other, before);
+        other.animate(
+          [{ transform: `translateY(${oldTop - rowTop(other)}px)` }, { transform: 'translateY(0)' }],
+          { duration: 180, easing: 'ease-out' }
+        );
+      }
 
       handle.addEventListener('pointerdown', e => {
         if (e.button !== undefined && e.button !== 0) return;
         active = true;
+        dragging = true;
         moved = false;
         startY = e.clientY;
+        grabOffset = e.clientY - li.getBoundingClientRect().top;
         handle.setPointerCapture(e.pointerId);
         li.classList.add('dragging');
         e.preventDefault();
@@ -554,26 +588,33 @@
       handle.addEventListener('pointermove', e => {
         if (!active) return;
         if (Math.abs(e.clientY - startY) > 6) moved = true;
-        listEl.querySelectorAll('li').forEach(el => el.classList.remove('drag-over'));
-        const row = rowUnder(e.clientX, e.clientY, li);
-        if (row && row !== li) row.classList.add('drag-over');
-        if (e.clientY < 72) window.scrollBy(0, -14);
+        if (!moved) return;
+        if (e.clientY < 150) window.scrollBy(0, -14);
         else if (e.clientY > window.innerHeight - 72) window.scrollBy(0, 14);
+
+        const top = e.clientY - grabOffset - listEl.getBoundingClientRect().top;
+        const center = top + li.offsetHeight / 2;
+        const middle = el => rowTop(el) + el.offsetHeight / 2;
+        while (li.nextElementSibling && center > middle(li.nextElementSibling)) {
+          swapWith(li.nextElementSibling, li);
+        }
+        while (li.previousElementSibling && center < middle(li.previousElementSibling)) {
+          swapWith(li.previousElementSibling, li.nextElementSibling);
+        }
+        li.style.transform = `translateY(${top - rowTop(li)}px)`;
       });
 
-      const finish = e => {
+      const finish = () => {
         if (!active) return;
         active = false;
-        const row = rowUnder(e.clientX, e.clientY, li);
-        const from = Number(li.dataset.index);
-        const to = row ? Number(row.dataset.index) : from;
-        if (moved && Number.isInteger(to) && to !== from) {
+        dragging = false;
+        if (moved) {
           suppressClick = true;
-          moveStation(from, to);
-        } else {
-          li.classList.remove('dragging');
-          listEl.querySelectorAll('li').forEach(el => el.classList.remove('drag-over'));
+          setTimeout(() => { suppressClick = false; }, 50);
+          stations = [...listEl.children].map(el => stations[Number(el.dataset.index)]);
+          saveStations();
         }
+        renderList();
       };
       handle.addEventListener('pointerup', finish);
       handle.addEventListener('pointercancel', finish);
@@ -824,6 +865,18 @@
     player.addEventListener('playing', () => {
       if (sessionStation) updateMediaSession(sessionStation);
       render();
+    });
+
+    const infoDialog = document.getElementById('info-dialog');
+    document.getElementById('btn-info').onclick = e => {
+      e.stopPropagation(); // nicht gleichzeitig das Wetter neu laden
+      infoDialog.showModal();
+    };
+    document.getElementById('info-close').onclick = () => infoDialog.close();
+    // Antippen neben dem Fenster schließt es ebenfalls
+    infoDialog.addEventListener('click', e => {
+      const r = infoDialog.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) infoDialog.close();
     });
 
     bindMediaSession();
