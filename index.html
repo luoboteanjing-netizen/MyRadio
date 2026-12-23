@@ -103,9 +103,12 @@
     #weather-bar { position: sticky; top: 0; z-index: 5; background: #121212; padding-top: 4px; }
     #weather:hover { background: #1e1e1e; }
     #weather .station-info { flex: 1; }
-    #weather .logo-box { width: 60px; }
-    #weather-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #weather .status { font-size: 20px; font-weight: 700; opacity: 1; }
+    #weather .logo-box { height: auto; }
+    #panda { width: 100%; height: auto; max-height: none; }
+    #weather-icon { display: flex; }
+    #weather-icon svg { width: 36px; height: 36px; }
+    #weather-place { min-width: 0; font-size: 14px; overflow-wrap: anywhere; hyphens: auto; }
+    #weather .status { display: flex; align-items: center; gap: 14px; font-size: 20px; font-weight: 700; opacity: 1; }
     .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
     .toolbar button {
       flex: 1;
@@ -214,7 +217,7 @@
         <div class="logo-box"><img id="panda" src="panda.png" alt="Wetter-Panda"></div>
         <span id="weather-place">Standort …</span>
       </div>
-      <span class="status"><span id="weather-temp">–– °C</span> <span id="weather-icon"></span></span>
+      <span class="status"><span id="weather-icon"></span><span id="weather-temp">–– °C</span></span>
     </li>
   </ul>
 
@@ -828,18 +831,25 @@
       const tempEl = document.getElementById('weather-temp');
       const iconEl = document.getElementById('weather-icon');
 
-      // Symbol passend zum WMO-Wettercode von Open-Meteo
+      // Eigene SVG-Symbole zum WMO-Wettercode, sehen auf jedem Gerät gleich aus
+      const svg = inner => `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
+      const sun = (x, y, r) => `<g stroke="#ffc107" stroke-width="3" stroke-linecap="round"><circle cx="${x}" cy="${y}" r="${r}" fill="#ffc107" stroke="none"/>` +
+        [0, 45, 90, 135, 180, 225, 270, 315].map(w => `<path d="M${x} ${y - r - 3}v-4" transform="rotate(${w} ${x} ${y})"/>`).join('') + '</g>';
+      const moon = '<path fill="#ffe082" d="M30 6a18 18 0 1 0 12 28A16 16 0 0 1 30 6z"/>';
+      const cloud = (color, dy = 0) => `<path fill="${color}" transform="translate(0 ${dy})" d="M13 38a9 9 0 0 1-1-18 12 12 0 0 1 23-3 10.5 10.5 0 0 1 1 21z"/>`;
+      const drops = '<path stroke="#4da3ff" stroke-width="3.5" stroke-linecap="round" d="M16 36l-3 8M26 36l-3 8M36 36l-3 8"/>';
+      const flakes = '<g fill="#fff"><circle cx="14" cy="39" r="2.8"/><circle cx="24" cy="44" r="2.8"/><circle cx="34" cy="39" r="2.8"/></g>';
+
       function weatherIcon(code, isDay) {
-        if (code === 0) return isDay ? '☀️' : '🌙';
-        if (code <= 2) return isDay ? '⛅' : '☁️';
-        if (code === 3) return '☁️';
-        if (code <= 48) return '🌫️';
-        if (code <= 67) return '🌧️';
-        if (code <= 77) return '❄️';
-        if (code <= 82) return '🌧️';
-        if (code <= 86) return '🌨️';
-        return '⛈️';
+        if (code === 0) return svg(isDay ? sun(24, 24, 10) : moon);
+        if (code <= 2) return svg((isDay ? sun(31, 17, 8) : moon) + cloud('#cfd8dc', 4));
+        if (code === 3) return svg(cloud('#b0bec5', -2));
+        if (code <= 48) return svg('<path stroke="#b0bec5" stroke-width="4" stroke-linecap="round" d="M8 16h30M12 25h30M6 34h28"/>');
+        if ((code >= 71 && code <= 77) || code === 85 || code === 86) return svg(cloud('#cfd8dc', -8) + flakes);
+        if (code <= 82) return svg(cloud('#90a4ae', -8) + drops);
+        return svg(cloud('#78909c', -8) + '<path fill="#ffc107" d="M26 27l-9 12h6l-2 9 11-14h-6l3-7z"/>');
       }
+
       let lastUpdate = 0;
       let busy = false;
 
@@ -873,7 +883,7 @@
             : 'Ort unbekannt';
           if (weather.status === 'fulfilled') {
             tempEl.textContent = Math.round(weather.value.current.temperature_2m) + ' °C';
-            iconEl.textContent = weatherIcon(weather.value.current.weather_code, weather.value.current.is_day);
+            iconEl.innerHTML = weatherIcon(weather.value.current.weather_code, weather.value.current.is_day);
             lastUpdate = Date.now();
           } else {
             tempEl.textContent = '–– °C';
