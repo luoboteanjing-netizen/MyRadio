@@ -68,6 +68,16 @@
       object-fit: contain;
       object-position: left center;
     }
+    .logo-box.pickable {
+      cursor: pointer;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+    .logo-box.holding {
+      outline: 2px solid #4da3ff;
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
     .logo-fallback {
       width: 100%;
       height: 100%;
@@ -204,7 +214,7 @@
     <hr class="divider">
   </div>
 
-  <p id="edit-hint"><span class="hint-phone">Zum Sortieren am Griff ziehen.</span><span class="hint-desktop">Zum Sortieren ziehen oder die Pfeile nutzen.</span></p>
+  <p id="edit-hint"><span class="hint-phone">Zum Sortieren am Griff ziehen. Logo lange drücken, um eines vom Gerät zu wählen.</span><span class="hint-desktop">Zum Sortieren ziehen oder die Pfeile nutzen. Logo lange drücken oder rechtsklicken, um eines vom Gerät zu wählen.</span></p>
   <ul id="station-list"></ul>
   <audio id="player"></audio>
 
@@ -240,11 +250,16 @@
       return DEFAULT_STATIONS.map(s => ({ ...s }));
     }
     function saveStations() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(stations));
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stations));
+      } catch (e) {
+        alert('Speichern fehlgeschlagen. Das Logo ist möglicherweise zu groß.');
+      }
     }
 
     let stations = loadStations();
     let currentUrl = null;
+    let sessionStation = null;
     let editMode = false;
     let searchResults = [];
 
@@ -305,17 +320,94 @@
     function togglePlay(station) {
       if (isPlaying(station.url)) {
         stopPlayer();
+        setSessionPaused();
       } else {
+        sessionStation = station;
         currentUrl = station.url;
         player.src = station.url;
+        updateMediaSession(station);
         player.play().catch(() => {
           alert("Stream konnte nicht geladen werden.");
-          currentUrl = null;
+          stopPlayer();
+          clearMediaSession();
           render();
         });
         countClick(station);
       }
       render();
+    }
+
+    // System-Player (Sperrbildschirm, Mediensteuerung): Name und Logo des Senders.
+    // Die mitgelieferte toggleStation() passt nicht mehr, der Player arbeitet über die URL.
+    function artworkType(url) {
+      const head = url.slice(0, 48).toLowerCase();
+      if (head.startsWith('data:image/')) {
+        const mime = head.slice(5).split(';')[0];
+        return mime.startsWith('image/') ? mime : 'image/png';
+      }
+      const path = url.split('?')[0].toLowerCase();
+      if (path.endsWith('.jpg') || path.endsWith('.jpeg')) return 'image/jpeg';
+      if (path.endsWith('.webp')) return 'image/webp';
+      if (path.endsWith('.gif')) return 'image/gif';
+      if (path.endsWith('.svg')) return 'image/svg+xml';
+      return 'image/png';
+    }
+
+    function updateMediaSession(station) {
+      if (!('mediaSession' in navigator) || !station) return;
+      let artworkUrl = '';
+      try {
+        artworkUrl = new URL(station.logo || 'icon-192.png', window.location.href).href;
+      } catch (e) {}
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: station.name,
+        artist: 'Mini Radio',
+        artwork: artworkUrl ? [{ src: artworkUrl, sizes: '256x256', type: artworkType(artworkUrl) }] : []
+      });
+      navigator.mediaSession.playbackState = 'playing';
+    }
+
+    function setSessionPaused() {
+      if (!('mediaSession' in navigator)) return;
+      navigator.mediaSession.playbackState = 'paused';
+    }
+
+    function clearMediaSession() {
+      sessionStation = null;
+      if (!('mediaSession' in navigator)) return;
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.playbackState = 'none';
+    }
+
+    function bindMediaSession() {
+      if (!('mediaSession' in navigator)) return;
+      const set = (action, fn) => {
+        try { navigator.mediaSession.setActionHandler(action, fn); } catch (e) {}
+      };
+      set('play', () => {
+        const station = sessionStation || stations.find(s => s.url === currentUrl);
+        if (!station) return;
+        sessionStation = station;
+        currentUrl = station.url;
+        player.src = station.url;
+        updateMediaSession(station);
+        player.play().catch(() => {
+          stopPlayer();
+          clearMediaSession();
+          render();
+        });
+        render();
+      });
+      set('pause', () => {
+        stopPlayer();
+        setSessionPaused();
+        render();
+      });
+      set('stop', () => {
+        stopPlayer();
+        clearMediaSession();
+        render();
+      });
     }
 
     // Klick-Zähler der Radio-Browser-API (freundliche Geste an die Betreiber)
@@ -392,6 +484,7 @@
         const li = createRow(station, actions);
         li.dataset.index = String(index);
         if (editMode) {
+          bindLogoPick(li.querySelector('.logo-box'), station);
           const handle = document.createElement('button');
           handle.type = 'button';
           handle.className = 'drag-handle';
@@ -498,10 +591,111 @@
 
     function removeStation(station) {
       if (!confirm(`„${station.name}" aus der Liste entfernen?`)) return;
-      if (station.url === currentUrl) stopPlayer();
+      if (station.url === currentUrl || (sessionStation && sessionStation.url === station.url)) {
+        stopPlayer();
+        clearMediaSession();
+      }
       stations = stations.filter(s => s.url !== station.url);
       saveStations();
       render();
+    }
+
+    function fileToLogoDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const blobUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          const max = 256;
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(blobUrl);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(blobUrl);
+          reject(new Error('image'));
+        };
+        img.src = blobUrl;
+      });
+    }
+
+    let logoPickLock = 0;
+
+    function pickLogo(station) {
+      if (Date.now() - logoPickLock < 800) return;
+      logoPickLock = Date.now();
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.onchange = async () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        if (file.type && !file.type.startsWith('image/')) {
+          alert('Bitte eine Bilddatei wählen.');
+          return;
+        }
+        try {
+          station.logo = await fileToLogoDataUrl(file);
+          saveStations();
+          if (sessionStation && sessionStation.url === station.url) updateMediaSession(station);
+          render();
+        } catch (e) {
+          alert('Logo konnte nicht geladen werden.');
+        }
+      };
+      input.click();
+    }
+
+    function bindLogoPick(box, station) {
+      if (!box) return;
+      box.classList.add('pickable');
+      box.title = 'Lange drücken, um ein Logo vom Gerät zu wählen';
+      let timer = null;
+      let held = false;
+      let startX = 0;
+      let startY = 0;
+
+      const clearHold = () => {
+        if (timer) clearTimeout(timer);
+        timer = null;
+        box.classList.remove('holding');
+      };
+
+      box.addEventListener('pointerdown', e => {
+        if (!editMode || (e.button !== undefined && e.button !== 0)) return;
+        held = false;
+        startX = e.clientX;
+        startY = e.clientY;
+        clearHold();
+        timer = setTimeout(() => {
+          held = true;
+          box.classList.add('holding');
+        }, 450);
+      });
+      box.addEventListener('pointermove', e => {
+        if (!timer) return;
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) clearHold();
+      });
+      box.addEventListener('pointerup', e => {
+        const long = held;
+        clearHold();
+        if (!long) return;
+        e.preventDefault();
+        e.stopPropagation();
+        suppressClick = true;
+        pickLogo(station);
+      });
+      box.addEventListener('pointercancel', clearHold);
+      box.addEventListener('contextmenu', e => {
+        if (!editMode) return;
+        e.preventDefault();
+        e.stopPropagation();
+        suppressClick = true;
+        pickLogo(station);
+      });
     }
 
     function moveStation(from, to) {
@@ -601,8 +795,12 @@
 
     // Anzeige aktualisieren, wenn der Player startet oder stoppt
     player.addEventListener('pause', render);
-    player.addEventListener('playing', render);
+    player.addEventListener('playing', () => {
+      if (sessionStation) updateMediaSession(sessionStation);
+      render();
+    });
 
+    bindMediaSession();
     render();
   </script>
 
