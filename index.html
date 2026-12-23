@@ -100,13 +100,15 @@
     }
 
     /* Toolbar & Suche */
-    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
-    #weather { flex: 1; min-width: 0; text-align: center; cursor: pointer; }
-    #panda { display: block; width: 96px; height: 96px; margin: 0 auto 4px; object-fit: contain; }
-    #weather-place { font-size: 14px; opacity: 0.8; }
-    #weather-temp { font-size: 24px; font-weight: 700; }
-    .toolbar { display: flex; flex-direction: column; gap: 8px; width: 170px; flex-shrink: 0; }
+    #weather-bar { position: sticky; top: 0; z-index: 5; background: #121212; padding-top: 4px; }
+    #weather:hover { background: #1e1e1e; }
+    #weather .station-info { flex: 1; }
+    #weather .logo-box { width: 60px; }
+    #weather-place { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #weather .status { font-size: 20px; font-weight: 700; opacity: 1; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
     .toolbar button {
+      flex: 1;
       padding: 10px;
       background: #1e1e1e;
       color: #e0e0e0;
@@ -206,16 +208,19 @@
 </head>
 <body>
 
-  <div class="topbar">
-    <div id="weather" title="Antippen zum Aktualisieren">
-      <img id="panda" src="panda.png" alt="Wetter-Panda">
-      <div id="weather-place">Standort wird ermittelt …</div>
-      <div id="weather-temp">–– °C</div>
-    </div>
-    <div class="toolbar">
+  <ul id="weather-bar">
+    <li id="weather" title="Antippen zum Aktualisieren">
+      <div class="station-info">
+        <div class="logo-box"><img id="panda" src="panda.png" alt="Wetter-Panda"></div>
+        <span id="weather-place">Standort …</span>
+      </div>
+      <span class="status"><span id="weather-temp">–– °C</span> <span id="weather-icon"></span></span>
+    </li>
+  </ul>
+
+  <div class="toolbar">
     <button id="btn-search">🔍 Sender suchen</button>
     <button id="btn-edit">✎ Bearbeiten</button>
-    </div>
   </div>
 
   <div id="search-panel">
@@ -588,7 +593,7 @@
     // ---------- Liste verwalten ----------
     function addStation(r) {
       if (stations.some(s => s.url === r.url)) return;
-      stations.push({
+      stations.unshift({
         name: r.name,
         url: r.url,
         logo: r.logo || '',
@@ -821,6 +826,20 @@
       const box = document.getElementById('weather');
       const placeEl = document.getElementById('weather-place');
       const tempEl = document.getElementById('weather-temp');
+      const iconEl = document.getElementById('weather-icon');
+
+      // Symbol passend zum WMO-Wettercode von Open-Meteo
+      function weatherIcon(code, isDay) {
+        if (code === 0) return isDay ? '☀️' : '🌙';
+        if (code <= 2) return isDay ? '⛅' : '☁️';
+        if (code === 3) return '☁️';
+        if (code <= 48) return '🌫️';
+        if (code <= 67) return '🌧️';
+        if (code <= 77) return '❄️';
+        if (code <= 82) return '🌧️';
+        if (code <= 86) return '🌨️';
+        return '⛈️';
+      }
       let lastUpdate = 0;
       let busy = false;
 
@@ -833,6 +852,7 @@
       function fail(text) {
         placeEl.textContent = text;
         tempEl.textContent = '–– °C';
+        iconEl.textContent = '';
         busy = false;
       }
 
@@ -845,7 +865,7 @@
           const lat = pos.coords.latitude.toFixed(2);
           const lon = pos.coords.longitude.toFixed(2);
           const [weather, place] = await Promise.allSettled([
-            getJson(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m`),
+            getJson(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day`),
             getJson(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=de`)
           ]);
           placeEl.textContent = place.status === 'fulfilled'
@@ -853,9 +873,11 @@
             : 'Ort unbekannt';
           if (weather.status === 'fulfilled') {
             tempEl.textContent = Math.round(weather.value.current.temperature_2m) + ' °C';
+            iconEl.textContent = weatherIcon(weather.value.current.weather_code, weather.value.current.is_day);
             lastUpdate = Date.now();
           } else {
             tempEl.textContent = '–– °C';
+            iconEl.textContent = '';
           }
           busy = false;
         }, err => fail(err.code === 1 ? 'Standort nicht erlaubt' : 'Standort nicht gefunden'),
