@@ -17,49 +17,46 @@
       background: #121212;
       color: #e0e0e0;
     }
-    #station-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
     }
-    /* Neuer Anfangsbuchstabe = neue Zeile: Spacer füllt die Reihe auf */
-    .row-break {
-      grid-column: 1 / -1;
-      height: 0;
-    }
-    .tile {
-      aspect-ratio: 4 / 3;
+    li {
+      padding: 4px 16px;
+      margin-bottom: 8px;
       background: #1e1e1e;
-      border: 3px solid transparent;
-      border-radius: 12px;
-      padding: 6px;
-      box-sizing: border-box;
+      border-radius: 10px;
       cursor: pointer;
       display: flex;
+      justify-content: space-between;
       align-items: center;
-      justify-content: center;
-      transition: background 0.15s, transform 0.15s, border-color 0.15s, box-shadow 0.15s;
-      -webkit-tap-highlight-color: transparent;
+      transition: background 0.15s;
     }
-    .tile:hover {
+    li:hover {
       background: #2a2a2a;
     }
-    .tile.active {
+    li.active {
       background: #005bb5;
-      border-color: #4da3ff;
-      box-shadow: 0 0 12px rgba(77, 163, 255, 0.7);
-      transform: scale(1.05);
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .station-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
     }
     .logo-box {
-      width: 100%;
-      height: 100%;
+      width: 88px;
+      height: 60px;
       background: #ffffff;
-      border-radius: 8px;
+      border-radius: 6px;
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      padding: 6px;
+      flex-shrink: 0;
+      padding: 3px;
       box-sizing: border-box;
     }
     .logo-box img {
@@ -74,16 +71,21 @@
       align-items: center;
       justify-content: center;
       color: #fff;
-      font-size: 13px;
+      font-size: 11px;
       font-weight: 700;
-      border-radius: 6px;
-      text-align: center;
+      border-radius: 4px;
+    }
+    .status {
+      font-size: 0.85em;
+      opacity: 0.85;
+      margin-left: 10px;
+      white-space: nowrap;
     }
   </style>
 </head>
 <body>
 
-  <div id="station-grid"></div>
+  <ul id="station-list"></ul>
   <audio id="player"></audio>
 
   <script>
@@ -102,7 +104,7 @@
         short: "bigFM",
         color: "#f1750b"
       },
-      { 
+	  { 
         name: "bigFM Throwback", 
         url: "https://stream.bigfm.de/throwback/mp3-128",
         logo: "Throwback.png",
@@ -114,6 +116,20 @@
         url: "https://stream.bigfm.de/xmas/mp3-128",
         logo: "X-MAS.png",
         short: "X-MAS",
+        color: "#c62828"
+      },
+      { 
+        name: "bigFM US-Rap", 
+        url: "http://streams.bigfm.de/bigfm-usrap-128-aac",
+        logo: "",
+        short: "US-Rap",
+        color: "#c62828"
+      },
+      { 
+        name: "bigFM US-Rap & Hip-Hop", 
+        url: "https://stream.bigfm.de/ushiphop/mp3-128/tingfm",
+        logo: "",
+        short: "US Rap & Hip-Hop",
         color: "#c62828"
       },
       { 
@@ -160,60 +176,30 @@
       }
     ];
 
-    // Alphabetisch sortieren (deutsch, Groß-/Kleinschreibung und Zahlen berücksichtigt)
-    stations.sort((a, b) =>
-      a.name.localeCompare(b.name, 'de', { sensitivity: 'base', numeric: true })
-    );
-
-    const gridEl = document.getElementById('station-grid');
+    const listEl = document.getElementById('station-list');
     const player = document.getElementById('player');
     let currentIndex = -1;
 
-    function fallbackHtml(station) {
-      return `<div class="logo-fallback" style="background:\${station.color}">\${station.short}</div>`;
-    }
-
-    function renderGrid() {
-      gridEl.innerHTML = '';
-      let lastLetter = '';
-      let countInRow = 0;
-
+    function renderList() {
+      listEl.innerHTML = '';
       stations.forEach((station, index) => {
-        const letter = station.name.charAt(0).toUpperCase();
-
-        // Neuer Anfangsbuchstabe: Reihe mit leeren Zellen auffüllen
-        if (lastLetter && letter !== lastLetter && countInRow % 3 !== 0) {
-          const missing = 3 - (countInRow % 3);
-          for (let i = 0; i < missing; i++) {
-            gridEl.appendChild(document.createElement('div'));
-          }
-          countInRow = 0;
-        }
-        lastLetter = letter;
-
+        const li = document.createElement('li');
         const isPlaying = index === currentIndex && !player.paused;
-
-        const tile = document.createElement('div');
-        tile.className = 'tile' + (isPlaying ? ' active' : '');
-        tile.title = station.name;
-
-        const box = document.createElement('div');
-        box.className = 'logo-box';
-
-        if (station.logo) {
-          const img = document.createElement('img');
-          img.src = station.logo;
-          img.alt = station.name;
-          img.onerror = () => { box.innerHTML = fallbackHtml(station); };
-          box.appendChild(img);
-        } else {
-          box.innerHTML = fallbackHtml(station);
-        }
-
-        tile.appendChild(box);
-        tile.onclick = () => toggleStation(index);
-        gridEl.appendChild(tile);
-        countInRow++;
+        
+        if (isPlaying) li.classList.add('active');
+        
+        li.innerHTML = `
+          <div class="station-info">
+            <div class="logo-box">
+              ${station.logo ? `<img src="${station.logo}" alt="${station.name}" onerror="this.outerHTML='<div class=\\'logo-fallback\\' style=\\'background:${station.color}\\'>${station.short}</div>'">` : `<div class="logo-fallback" style="background:${station.color}">${station.short}</div>`}
+            </div>
+            <span>${station.name}</span>
+          </div>
+          <span class="status">${isPlaying ? '❚❚ Stop' : '▶ Play'}</span>
+        `;
+        
+        li.onclick = () => toggleStation(index);
+        listEl.appendChild(li);
       });
     }
 
@@ -226,10 +212,10 @@
         player.src = stations[index].url;
         player.play().catch(err => alert("Stream konnte nicht geladen werden."));
       }
-      renderGrid();
+      renderList();
     }
 
-    renderGrid();
+    renderList();
   </script>
 
 </body>
