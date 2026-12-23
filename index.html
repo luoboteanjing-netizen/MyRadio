@@ -45,6 +45,11 @@
       display: flex;
       align-items: center;
       gap: 12px;
+      min-width: 0;
+    }
+    .station-info .name {
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .logo-box {
       width: 88px;
@@ -74,6 +79,8 @@
       font-size: 11px;
       font-weight: 700;
       border-radius: 4px;
+      text-align: center;
+      overflow: hidden;
     }
     .status {
       font-size: 0.85em;
@@ -81,141 +88,368 @@
       margin-left: 10px;
       white-space: nowrap;
     }
+
+    /* Toolbar & Suche */
+    .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+    .toolbar button {
+      flex: 1;
+      padding: 10px;
+      background: #1e1e1e;
+      color: #e0e0e0;
+      border: 1px solid #333;
+      border-radius: 10px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    .toolbar button.on { background: #005bb5; border-color: #4da3ff; color: #fff; }
+
+    #search-panel { display: none; margin-bottom: 14px; }
+    #search-panel.open { display: block; }
+    #search {
+      width: 100%;
+      padding: 10px 14px;
+      background: #1e1e1e;
+      color: #e0e0e0;
+      border: 1px solid #333;
+      border-radius: 10px;
+      font-size: 16px;
+      box-sizing: border-box;
+    }
+    #search:focus { outline: none; border-color: #4da3ff; }
+    #search-status { font-size: 13px; opacity: 0.7; margin: 8px 2px; }
+    .result-meta { font-size: 12px; opacity: 0.6; font-weight: 400; }
+    .btn-round {
+      flex-shrink: 0;
+      width: 36px;
+      height: 36px;
+      margin-left: 10px;
+      border-radius: 50%;
+      border: none;
+      background: #005bb5;
+      color: #fff;
+      font-size: 20px;
+      cursor: pointer;
+    }
+    .btn-round:disabled { background: #2a2a2a; color: #7c7; cursor: default; }
+    .btn-round.del { background: #c62828; }
+    .divider { border: none; border-top: 1px solid #333; margin: 14px 0; }
   </style>
 </head>
 <body>
+
+  <div class="toolbar">
+    <button id="btn-search">🔍 Sender suchen</button>
+    <button id="btn-edit">✎ Bearbeiten</button>
+  </div>
+
+  <div id="search-panel">
+    <input type="search" id="search" placeholder="Sendername weltweit suchen …" autocomplete="off">
+    <div id="search-status"></div>
+    <ul id="results"></ul>
+    <hr class="divider">
+  </div>
 
   <ul id="station-list"></ul>
   <audio id="player"></audio>
 
   <script>
-    const stations = [
-      { 
-        name: "1LIVE", 
-        url: "https://wdr-1live-live.icecastssl.wdr.de/wdr/1live/live/mp3/128/stream.mp3",
-        logo: "1Live.png",
-        short: "1LIVE",
-        color: "#e6007e"
-      },
-      { 
-        name: "bigFM Rheinland-Pfalz", 
-        url: "https://stream.bigfm.de/rlp/mp3-128",
-        logo: "BigFM.png",
-        short: "bigFM",
-        color: "#f1750b"
-      },
-	  { 
-        name: "bigFM Throwback", 
-        url: "https://stream.bigfm.de/throwback/mp3-128",
-        logo: "Throwback.png",
-        short: "Throwback",
-        color: "#f1750b"
-      },
-      { 
-        name: "bigFM X-MAS", 
-        url: "https://stream.bigfm.de/xmas/mp3-128",
-        logo: "X-MAS.png",
-        short: "X-MAS",
-        color: "#c62828"
-      },
-      { 
-        name: "bigFM US-Rap", 
-        url: "http://streams.bigfm.de/bigfm-usrap-128-aac",
-        logo: "",
-        short: "US-Rap",
-        color: "#c62828"
-      },
-      { 
-        name: "bigFM Hip-Hop Radio", 
-        url: "https://stream.bigfm.de/hiphop/mp3-128",
-        logo: "",
-        short: "Hip-Hop Radio",
-        color: "#c62828"
-      },
-      { 
-        name: "RPR1.", 
-        url: "https://stream.rpr1.de/trier/mp3-128/private",
-        logo: "RPR1.png",
-        short: "RPR1",
-        color: "#203e78"
-      },
-      { 
-        name: "SWR1 Rheinland-Pfalz", 
-        url: "https://liveradio.swr.de/sw282p3/swr1rp/play.mp3",
-        logo: "SWR1.png",
-        short: "SWR1",
-        color: "#005596"
-      },
-      { 
-        name: "SWR2 (SWR Kultur)", 
-        url: "https://liveradio.swr.de/sw282p3/swr2/play.mp3",
-        logo: "SWR2.png",
-        short: "SWR2",
-        color: "#8b1c40"
-      },
-      { 
-        name: "SWR3", 
-        url: "https://liveradio.swr.de/sw282p3/swr3/play.mp3",
-        logo: "SWR3.png",
-        short: "SWR3",
-        color: "#e2001a"
-      },
-      { 
-        name: "SWR4 Trier", 
-        url: "https://liveradio.swr.de/sw282p3/swr4tr/play.mp3",
-        logo: "SWR4.png",
-        short: "SWR4",
-        color: "#f39200"
-      },
-      { 
-        name: "WDR 4 Köln / Rheinland", 
-        url: "https://wdr-wdr4-live.icecastssl.wdr.de/wdr/wdr4/live/mp3/128/stream.mp3",
-        logo: "WDR4.png",
-        short: "WDR4",
-        color: "#d45d00"
-      }
+    const DEFAULT_STATIONS = [
+      { name: "1LIVE", url: "https://wdr-1live-live.icecastssl.wdr.de/wdr/1live/live/mp3/128/stream.mp3", logo: "1Live.png", short: "1LIVE", color: "#e6007e" },
+      { name: "bigFM Rheinland-Pfalz", url: "https://stream.bigfm.de/rlp/mp3-128", logo: "BigFM.png", short: "bigFM", color: "#ef5400" },
+      { name: "bigFM Throwback", url: "https://stream.bigfm.de/throwback/mp3-128", logo: "Throwback.png", short: "Throwback", color: "#ef5400" },
+      { name: "bigFM X-MAS", url: "https://stream.bigfm.de/xmas/mp3-128", logo: "X-MAS.png", short: "X-MAS", color: "#ef5400" },
+      { name: "bigFM US-Rap", url: "http://streams.bigfm.de/bigfm-usrap-128-aac", logo: "", short: "US-Rap", color: "#ef5400" },
+      { name: "bigFM Hip-Hop Radio", url: "https://stream.bigfm.de/hiphop/mp3-128", logo: "", short: "Hip-Hop Radio", color: "#ef5400" },
+      { name: "RPR1.", url: "https://stream.rpr1.de/trier/mp3-128/private", logo: "RPR1.png", short: "RPR1", color: "#203e78" },
+      { name: "SWR1 Rheinland-Pfalz", url: "https://liveradio.swr.de/sw282p3/swr1rp/play.mp3", logo: "SWR1.png", short: "SWR1", color: "#005596" },
+      { name: "SWR2 (SWR Kultur)", url: "https://liveradio.swr.de/sw282p3/swr2/play.mp3", logo: "SWR2.png", short: "SWR2", color: "#8b1c40" },
+      { name: "SWR3", url: "https://liveradio.swr.de/sw282p3/swr3/play.mp3", logo: "SWR3.png", short: "SWR3", color: "#e2001a" },
+      { name: "SWR4 Trier", url: "https://liveradio.swr.de/sw282p3/swr4tr/play.mp3", logo: "SWR4.png", short: "SWR4", color: "#f39200" },
+      { name: "WDR 4 Köln / Rheinland", url: "https://wdr-wdr4-live.icecastssl.wdr.de/wdr/wdr4/live/mp3/128/stream.mp3", logo: "WDR4.png", short: "WDR4", color: "#d45d00" }
     ];
 
+    const STORAGE_KEY = 'miniradio.stations.v1';
+    const API_HOSTS = [
+      'https://de1.api.radio-browser.info',
+      'https://at1.api.radio-browser.info',
+      'https://nl1.api.radio-browser.info'
+    ];
+
+    // ---------- Persistenz ----------
+    function loadStations() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (Array.isArray(saved) && saved.length) return saved;
+      } catch (e) {}
+      return DEFAULT_STATIONS.map(s => ({ ...s }));
+    }
+    function saveStations() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(stations));
+    }
+
+    let stations = loadStations();
+    let currentUrl = null;
+    let editMode = false;
+    let searchResults = [];
+
     const listEl = document.getElementById('station-list');
+    const resultsEl = document.getElementById('results');
     const player = document.getElementById('player');
-    let currentIndex = -1;
+    const searchEl = document.getElementById('search');
+    const statusEl = document.getElementById('search-status');
+    const panelEl = document.getElementById('search-panel');
+
+    // ---------- Hilfsfunktionen ----------
+    function colorFromName(name) {
+      let h = 0;
+      for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
+      return `hsl(${h}, 55%, 40%)`;
+    }
+
+    // Logo per DOM aufbauen (kein innerHTML -> sicher bei API-Daten)
+    function createLogo(station) {
+      const box = document.createElement('div');
+      box.className = 'logo-box';
+
+      const showFallback = () => {
+        box.innerHTML = '';
+        const fb = document.createElement('div');
+        fb.className = 'logo-fallback';
+        fb.style.background = station.color || colorFromName(station.name);
+        fb.textContent = station.short || station.name.slice(0, 10);
+        box.appendChild(fb);
+      };
+
+      if (station.logo) {
+        const img = document.createElement('img');
+        img.alt = station.name;
+        img.loading = 'lazy';
+        img.referrerPolicy = 'no-referrer';
+        img.onerror = showFallback;
+        img.src = station.logo;
+        box.appendChild(img);
+      } else {
+        showFallback();
+      }
+      return box;
+    }
+
+    function isPlaying(url) {
+      return url === currentUrl && !player.paused;
+    }
+
+    function stopPlayer() {
+      player.pause();
+      player.removeAttribute('src');
+      player.load();
+      currentUrl = null;
+    }
+
+    // ---------- Wiedergabe ----------
+    function togglePlay(station) {
+      if (isPlaying(station.url)) {
+        stopPlayer();
+      } else {
+        currentUrl = station.url;
+        player.src = station.url;
+        player.play().catch(() => {
+          alert("Stream konnte nicht geladen werden.");
+          currentUrl = null;
+          render();
+        });
+        countClick(station);
+      }
+      render();
+    }
+
+    // Klick-Zähler der Radio-Browser-API (freundliche Geste an die Betreiber)
+    function countClick(station) {
+      if (!station.uuid) return;
+      fetch(`\${API_HOSTS[0]}/json/url/\${encodeURIComponent(station.uuid)}`).catch(() => {});
+    }
+
+    // ---------- Rendering: Zeile (Liste und Suchergebnis) ----------
+    function createRow(station, actionBtn, subtitle) {
+      const li = document.createElement('li');
+      const playing = isPlaying(station.url);
+      if (playing) li.classList.add('active');
+
+      const info = document.createElement('div');
+      info.className = 'station-info';
+      info.appendChild(createLogo(station));
+
+      const textWrap = document.createElement('div');
+      textWrap.style.minWidth = '0';
+      const name = document.createElement('div');
+      name.className = 'name';
+      name.textContent = station.name;
+      textWrap.appendChild(name);
+      if (subtitle) {
+        const sub = document.createElement('div');
+        sub.className = 'result-meta';
+        sub.textContent = subtitle;
+        textWrap.appendChild(sub);
+      }
+      info.appendChild(textWrap);
+      li.appendChild(info);
+
+      if (actionBtn) {
+        li.appendChild(actionBtn);
+      } else {
+        const status = document.createElement('span');
+        status.className = 'status';
+        status.textContent = playing ? '❚❚ Stop' : '▶ Play';
+        li.appendChild(status);
+      }
+
+      li.onclick = () => togglePlay(station);
+      return li;
+    }
 
     function renderList() {
       listEl.innerHTML = '';
-      stations.forEach((station, index) => {
-        const li = document.createElement('li');
-        const isPlaying = index === currentIndex && !player.paused;
-        
-        if (isPlaying) li.classList.add('active');
-        
-        li.innerHTML = `
-          <div class="station-info">
-            <div class="logo-box">
-              ${station.logo ? `<img src="${station.logo}" alt="${station.name}" onerror="this.outerHTML='<div class=\\'logo-fallback\\' style=\\'background:${station.color}\\'>${station.short}</div>'">` : `<div class="logo-fallback" style="background:${station.color}">${station.short}</div>`}
-            </div>
-            <span>${station.name}</span>
-          </div>
-          <span class="status">${isPlaying ? '❚❚ Stop' : '▶ Play'}</span>
-        `;
-        
-        li.onclick = () => toggleStation(index);
-        listEl.appendChild(li);
+      stations.forEach(station => {
+        let btn = null;
+        if (editMode) {
+          btn = document.createElement('button');
+          btn.className = 'btn-round del';
+          btn.textContent = '×';
+          btn.title = 'Sender entfernen';
+          btn.onclick = e => { e.stopPropagation(); removeStation(station); };
+        }
+        listEl.appendChild(createRow(station, btn));
       });
     }
 
-    function toggleStation(index) {
-      if (currentIndex === index && !player.paused) {
-        player.pause();
-        player.src = "";
-      } else {
-        currentIndex = index;
-        player.src = stations[index].url;
-        player.play().catch(err => alert("Stream konnte nicht geladen werden."));
-      }
-      renderList();
+    function renderResults() {
+      resultsEl.innerHTML = '';
+      searchResults.forEach(r => {
+        const exists = stations.some(s => s.url === r.url);
+        const btn = document.createElement('button');
+        btn.className = 'btn-round';
+        btn.textContent = exists ? '✓' : '+';
+        btn.disabled = exists;
+        btn.title = exists ? 'Bereits in deiner Liste' : 'Zu meiner Liste hinzufügen';
+        btn.onclick = e => { e.stopPropagation(); addStation(r); };
+
+        const subtitle = [r.country, r.bitrate ? r.bitrate + ' kbps' : ''].filter(Boolean).join(' · ');
+        resultsEl.appendChild(createRow(r, btn, subtitle));
+      });
     }
 
-    renderList();
+    function render() {
+      renderList();
+      renderResults();
+    }
+
+    // ---------- Liste verwalten ----------
+    function addStation(r) {
+      if (stations.some(s => s.url === r.url)) return;
+      stations.push({
+        name: r.name,
+        url: r.url,
+        logo: r.logo || '',
+        short: r.name.slice(0, 12),
+        color: colorFromName(r.name),
+        uuid: r.uuid || ''
+      });
+      saveStations();
+      render();
+    }
+
+    function removeStation(station) {
+      if (!confirm(`„${station.name}" aus der Liste entfernen?`)) return;
+      if (station.url === currentUrl) stopPlayer();
+      stations = stations.filter(s => s.url !== station.url);
+      saveStations();
+      render();
+    }
+
+    // ---------- Radio-Browser-API ----------
+    async function apiFetch(path) {
+      let lastErr;
+      for (const host of API_HOSTS) {
+        try {
+          const res = await fetch(host + path);
+          if (!res.ok) throw new Error('HTTP ' + res```javascript
+.status);
+          return await res.json();
+        } catch (e) {
+          lastErr = e; // nächsten Server probieren
+        }
+      }
+      throw lastErr;
+    }
+
+    let searchTimer = null;
+    let searchToken = 0;
+
+    async function runSearch(query) {
+      const token = ++searchToken;
+      if (query.length < 2) {
+        searchResults = [];
+        statusEl.textContent = query ? 'Mindestens 2 Zeichen eingeben …' : '';
+        renderResults();
+        return;
+      }
+
+      statusEl.textContent = 'Suche läuft …';
+      try {
+        const params = new URLSearchParams({
+          name: query,
+          limit: '40',
+          hidebroken: 'true',
+          order: 'clickcount',
+          reverse: 'true'
+        });
+        const data = await apiFetch('/json/stations/search?' + params);
+        if (token !== searchToken) return; // veraltete Antwort verwerfen
+
+        searchResults = data
+          .map(s => ({
+            name: (s.name || '').trim(),
+            url: s.url_resolved || s.url,
+            logo: s.favicon && s.favicon.startsWith('https') ? s.favicon : '',
+            country: s.country,
+            bitrate: s.bitrate,
+            uuid: s.stationuuid
+          }))
+          // nur https, sonst blockiert der Browser Mixed Content
+          .filter(s => s.name && s.url && s.url.startsWith('https://'));
+
+        statusEl.textContent = searchResults.length
+          ? `${searchResults.length} Sender gefunden`
+          : 'Keine Sender gefunden (nur HTTPS-Streams werden angezeigt).';
+        renderResults();
+      } catch (e) {
+        if (token !== searchToken) return;
+        statusEl.textContent = 'Suche fehlgeschlagen. Bitte Verbindung prüfen.';
+      }
+    }
+
+    // ---------- Events ----------
+    searchEl.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => runSearch(searchEl.value.trim()), 400);
+    });
+
+    document.getElementById('btn-search').onclick = e => {
+      const open = panelEl.classList.toggle('open');
+      e.currentTarget.classList.toggle('on', open);
+      if (open) searchEl.focus();
+    };
+
+    document.getElementById('btn-edit').onclick = e => {
+      editMode = !editMode;
+      e.currentTarget.classList.toggle('on', editMode);
+      renderList();
+    };
+
+    // Anzeige aktualisieren, wenn der Player startet oder stoppt
+    player.addEventListener('pause', render);
+    player.addEventListener('playing', render);
+
+    render();
   </script>
 
 </body>
