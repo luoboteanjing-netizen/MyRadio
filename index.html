@@ -278,18 +278,25 @@
 
   <script>
     const DEFAULT_STATIONS = [
-      { name: "1LIVE", url: "https://wdr-1live-live.icecastssl.wdr.de/wdr/1live/live/mp3/128/stream.mp3", logo: "1Live.png", short: "1LIVE", color: "#e6007e" },
-      { name: "bigFM Rheinland-Pfalz", url: "https://stream.bigfm.de/rlp/mp3-128", logo: "BigFM.png", short: "bigFM", color: "#ef5400" },
-      { name: "bigFM Throwback", url: "https://stream.bigfm.de/throwback/mp3-128", logo: "Throwback.png", short: "Throwback", color: "#ef5400" },
-      { name: "bigFM X-MAS", url: "https://stream.bigfm.de/xmas/mp3-128", logo: "X-MAS.png", short: "X-MAS", color: "#ef5400" },
-      { name: "bigFM US-Rap", url: "http://streams.bigfm.de/bigfm-usrap-128-aac", logo: "", short: "US-Rap", color: "#ef5400" },
-      { name: "bigFM Hip-Hop Radio", url: "https://stream.bigfm.de/hiphop/mp3-128", logo: "", short: "Hip-Hop Radio", color: "#ef5400" },
-      { name: "RPR1.", url: "https://stream.rpr1.de/trier/mp3-128/private", logo: "RPR1.png", short: "RPR1", color: "#203e78" },
-      { name: "SWR1 Rheinland-Pfalz", url: "https://liveradio.swr.de/sw282p3/swr1rp/play.mp3", logo: "SWR1.png", short: "SWR1", color: "#005596" },
-      { name: "SWR2 (SWR Kultur)", url: "https://liveradio.swr.de/sw282p3/swr2/play.mp3", logo: "SWR2.png", short: "SWR2", color: "#8b1c40" },
-      { name: "SWR3", url: "https://liveradio.swr.de/sw282p3/swr3/play.mp3", logo: "SWR3.png", short: "SWR3", color: "#e2001a" },
-      { name: "SWR4 Trier", url: "https://liveradio.swr.de/sw282p3/swr4tr/play.mp3", logo: "SWR4.png", short: "SWR4", color: "#f39200" },
-      { name: "WDR 4 Köln / Rheinland", url: "https://wdr-wdr4-live.icecastssl.wdr.de/wdr/wdr4/live/mp3/128/stream.mp3", logo: "WDR4.png", short: "WDR4", color: "#d45d00" }
+      {"name": "1LIVE", "url": "https://wdr-1live-live.icecastssl.wdr.de/wdr/1live/live/mp3/128/stream.mp3", "logo": "1Live.png", "short": "1LIVE", "color": "#e6007e"},
+      {"name": "bigFM Rheinland-Pfalz", "url": "https://stream.bigfm.de/rlp/mp3-128", "logo": "BigFM.png", "short": "bigFM", "color": "#ef5400"},
+      {"name": "bigFM X-MAS", "url": "https://stream.bigfm.de/xmas/mp3-128", "logo": "X-MAS.png", "short": "X-MAS", "color": "#ef5400"},
+      {"name": "bigFM US-Rap", "url": "http://streams.bigfm.de/bigfm-usrap-128-aac", "logo": "", "short": "US-Rap", "color": "#ef5400"},
+      {"name": "bigFM Throwback", "url": "https://stream.bigfm.de/throwback/mp3-128", "logo": "Throwback.png", "short": "Throwback", "color": "#ef5400"},
+      {"name": "bigFM Hip-Hop Radio", "url": "https://stream.bigfm.de/hiphop/mp3-128/radio-browser", "logo": "https://image.atsw.de/atsw/production/2025-01/bigfm-hiphopradio-app-1200x1200.jpg", "short": "bigFM Hip-Ho", "color": "hsl(21, 55%, 40%)", "uuid": "5b6d47d6-6941-4278-8f30-bbd9e8745f3c"},
+      {"name": "RPR1.", "url": "https://stream.rpr1.de/trier/mp3-128/private", "logo": "RPR1.png", "short": "RPR1", "color": "#203e78"},
+      {"name": "SWR1 Rheinland-Pfalz", "url": "https://liveradio.swr.de/sw282p3/swr1rp/play.mp3", "logo": "SWR1.png", "short": "SWR1", "color": "#005596"},
+      {"name": "SWR2 (SWR Kultur)", "url": "https://liveradio.swr.de/sw282p3/swr2/play.mp3", "logo": "SWR2.png", "short": "SWR2", "color": "#8b1c40"},
+      {"name": "SWR3", "url": "https://liveradio.swr.de/sw282p3/swr3/play.mp3", "logo": "SWR3.png", "short": "SWR3", "color": "#e2001a"},
+      {"name": "SWR4 Trier", "url": "https://liveradio.swr.de/sw282p3/swr4tr/play.mp3", "logo": "SWR4.png", "short": "SWR4", "color": "#f39200"},
+      {"name": "WDR 4 Köln / Rheinland", "url": "https://wdr-wdr4-live.icecastssl.wdr.de/wdr/wdr4/live/mp3/128/stream.mp3", "logo": "WDR4.png", "short": "WDR4", "color": "#d45d00"},
+      {"name": "AsiaFM亚洲音乐台(新)", "url": "https://live.xmcdn.com/live/764/64.m3u8", "logo": "https://www.radiotaiwan.tw/favicon.ico", "short": "AsiaFM亚洲音乐台(", "color": "hsl(263, 55%, 40%)", "uuid": "1328e18b-ab1a-4471-a7c4-99bf68d34dbc"},
+      {"name": "CAPITAL 958", "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/CAPITAL958FM_PREM.aac", "logo": "https://www16.mediacorp.sg/melisten/radiostation-logos/capital-958.png", "short": "CAPITAL 958", "color": "hsl(108, 55%, 40%)", "uuid": "eef37dac-e2b2-4f37-bb86-81ac3fe65135"},
+      {"name": "LOVE 972", "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/LOVE972FM_PREM.aac", "logo": "https://www16.mediacorp.sg/melisten/radiostation-logos/love-972.png", "short": "LOVE 972", "color": "hsl(54, 55%, 40%)", "uuid": "8153ae5a-0cb6-4ed2-b54d-6e24ca5be5b6"},
+      {"name": "Chinese Classical Music Online Radio", "url": "https://radio.chinesemusicworld.com/chinesemusic.mp3", "logo": "", "short": "Chinese Clas", "color": "hsl(183, 55%, 40%)", "uuid": "d396c819-ee14-4b79-8005-00545f225c6f"},
+      {"name": "1766 網路廣播電台 - 音樂頻道-民俗風 Folk", "url": "https://n05-eu.rcs.revma.com/q2m07dc59duvv", "logo": "https://cdn.radoxo.com/images/taiwan/1766-folk.webp?v=1791194402", "short": "1766 網路廣播電台 ", "color": "hsl(231, 55%, 40%)", "uuid": "f0e2c723-f33c-43c4-858c-ed020dd62794"},
+      {"name": "Shenzhen Music Radio 深圳飞扬971", "url": "https://satellitepull.cnr.cn/live/wxszfy971/playlist.m3u8", "logo": "https://sao.fm/wp-content/uploads/20220725223526776-300x300.jpg", "short": "Shenzhen Mus", "color": "hsl(48, 55%, 40%)", "uuid": "46324bd9-9bad-4ca6-84be-45a0438d2e75"},
+      {"name": "K103", "url": "https://n09a-e2.revma.ihrhls.com/zc1957", "logo": "https://i.iheart.com/v3/re/assets.streams/676311318ba6e31078732028", "short": "K103", "color": "hsl(193, 55%, 40%)", "uuid": "ac721368-0ba0-4b89-b895-010b4dec5720"}
     ];
 
     const STORAGE_KEY = 'miniradio.stations.v1';
