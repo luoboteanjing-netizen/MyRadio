@@ -54,14 +54,12 @@
     .logo-box {
       width: 88px;
       height: 60px;
-      background: #ffffff;
-      border-radius: 6px;
+      background: transparent;
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
       flex-shrink: 0;
-      padding: 3px;
       box-sizing: border-box;
     }
     .logo-box img {
@@ -165,13 +163,13 @@
     .drag-handle {
       flex-shrink: 0;
       align-self: stretch;
-      width: 22px;
-      margin: 0 2px 0 -6px;
+      width: 44px;
+      margin: 0 4px 0 -8px;
       border: none;
       background: transparent;
       color: #8a8a8a;
-      font-size: 16px;
-      letter-spacing: -1px;
+      font-size: 32px;
+      letter-spacing: -2px;
       cursor: grab;
       touch-action: none;
       padding: 0;
@@ -179,6 +177,14 @@
     .drag-handle:active { cursor: grabbing; color: #fff; }
     li.dragging { opacity: 0.45; }
     li.drag-over { outline: 2px solid #4da3ff; outline-offset: -2px; }
+
+    @media (max-width: 700px) {
+      .btn-move { display: none; }
+      .hint-desktop { display: none; }
+    }
+    @media (min-width: 701px) {
+      .hint-phone { display: none; }
+    }
   </style>
 </head>
 <body>
@@ -195,7 +201,7 @@
     <hr class="divider">
   </div>
 
-  <p id="edit-hint">Zum Sortieren ziehen oder die Pfeile nutzen.</p>
+  <p id="edit-hint"><span class="hint-phone">Zum Sortieren am Griff ziehen.</span><span class="hint-desktop">Zum Sortieren ziehen oder die Pfeile nutzen.</span></p>
   <ul id="station-list"></ul>
   <audio id="player"></audio>
 
