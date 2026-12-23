@@ -371,8 +371,7 @@
       for (const host of API_HOSTS) {
         try {
           const res = await fetch(host + path);
-          if (!res.ok) throw new Error('HTTP ' + res```javascript
-.status);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
           return await res.json();
         } catch (e) {
           lastErr = e; // nächsten Server probieren
